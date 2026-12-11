@@ -1,0 +1,35 @@
+name: Keep Swift awake
+
+# Free tiers sleep: Render spins the backend down after inactivity (slow first
+# visit) and Supabase pauses a project after a week without activity.
+# This pings both on a schedule. GitHub may delay scheduled runs a little.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Wake the backend
+        run: |
+          curl -fsS --max-time 90 "https://swift-md-backend.onrender.com/health" || echo "backend did not answer in time"
+
+      - name: Touch the database (once an hour)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ "$(date -u +%M)" -lt 10 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+              echo "Add SUPABASE_URL and SUPABASE_ANON_KEY as repository secrets."; exit 0
+            fi
+            curl -fsS --max-time 30 "$SUPABASE_URL/rest/v1/courses?select=id&limit=1" \
+              -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" > /dev/null \
+              && echo "database touched"
+          else
+            echo "skipping database this run"
+          fi

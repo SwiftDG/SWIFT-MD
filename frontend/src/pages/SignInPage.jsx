@@ -18,7 +18,7 @@ export default function SignInPage() {
   async function handleGoogleSignIn() {
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: "https://swift-md.vercel.app/home" },
+      options: { redirectTo: `${window.location.origin}/home` },
     });
 
     if (authError) setError(authError.message);

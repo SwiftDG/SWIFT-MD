@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { getPracticeCourses } from "../lib/practice";
+import { track } from "../lib/analytics";
 
 const RECENT_KEY = "swift:recent-courses:v1";
 const TYPE_ORDER = ["mcq", "german", "theory"];
@@ -199,6 +200,7 @@ export default function CourseFinder({ greeting }) {
   );
 
   function openCourse(course) {
+    track("course_open", { code: course.code, from: normalise(query) ? "search" : "home" });
     rememberCourse(course.id);
     navigate(`/course/${course.id}`);
   }
@@ -220,6 +222,7 @@ export default function CourseFinder({ greeting }) {
 
   function handleSubmit(event) {
     event.preventDefault();
+    track("search", { q: query.trim().slice(0, 80), results: results.length });
     if (results.length) openCourse(results[Math.min(activeIndex, results.length - 1)]);
   }
 
