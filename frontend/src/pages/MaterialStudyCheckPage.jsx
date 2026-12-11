@@ -15,6 +15,7 @@ export default function MaterialStudyCheckPage() {
   const [started, setStarted] = useState(false);
   const [questions, setQuestions] = useState([]);
   const [round, setRound] = useState(0);
+  const [startPart, setStartPart] = useState(0);
   const [section, setSection] = useState("");
   const [provider, setProvider] = useState("");
   const [loading, setLoading] = useState(false);
@@ -69,8 +70,12 @@ export default function MaterialStudyCheckPage() {
   async function start(event) {
     event.preventDefault();
     try {
-      const data = await fetchRound(0, []);
+      // Start somewhere different each session so returning students don't
+      // keep getting the opening pages; rounds then continue in order.
+      const start = Math.floor(Math.random() * 400);
+      const data = await fetchRound(start, []);
       setQuestions(data.questions);
+      setStartPart(start);
       setRound(0);
       setSection(data.section || "");
       setProvider(data.provider || "");
@@ -88,7 +93,7 @@ export default function MaterialStudyCheckPage() {
   async function keepGoing() {
     try {
       const nextRound = round + 1;
-      const data = await fetchRound(nextRound, questions.map((q) => q.question));
+      const data = await fetchRound(startPart + nextRound, questions.map((q) => q.question));
       const firstNew = questions.length;
       setQuestions((previous) => [...previous, ...data.questions]);
       setRound(nextRound);
