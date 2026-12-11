@@ -23,7 +23,7 @@ export default function SignUpPage() {
   async function handleGoogleSignIn() {
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: "https://swift-md.vercel.app/home" },
+      options: { redirectTo: `${window.location.origin}/home` },
     });
 
     if (authError) setError(authError.message);
@@ -53,7 +53,7 @@ export default function SignUpPage() {
       email: form.email,
       password: form.password,
       options: {
-        emailRedirectTo: "https://swift-md.vercel.app/home",
+        emailRedirectTo: `${window.location.origin}/home`,
         data: { full_name: form.name },
       },
     });

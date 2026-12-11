@@ -557,3 +557,18 @@
     transition: none;
   }
 }
+
+/* Practice: change settings link under the last question */
+.study-check-reset {
+  display: block;
+  margin: 14px auto 0;
+  padding: 6px 10px;
+  border: 0;
+  background: none;
+  color: var(--swift-muted);
+  font: inherit;
+  font-size: 0.9rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}

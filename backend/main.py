@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
 import httpx
-from typing import Optional
+from typing import List, Optional
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
@@ -1396,8 +1396,12 @@ class CourseQuizRequest(BaseModel):
 class MaterialStudyCheckRequest(BaseModel):
     material_id: int
     question_type: str = "mcq"
-    num_questions: int = Field(default=5, ge=3, le=5)
+    num_questions: int = Field(default=10, ge=3, le=10)
     focus: Optional[str] = Field(default=None, max_length=120)
+    # Practice continues in rounds: each round reads the next part of the
+    # material, and questions the student has already seen are excluded.
+    round: int = Field(default=0, ge=0, le=500)
+    exclude: List[str] = Field(default_factory=list, max_length=500)
 
 
 class MaterialQuestionBankGenerationRequest(BaseModel):
@@ -2846,7 +2850,12 @@ def create_material_study_check(
         .execute()
     )
     permanent_questions = (permanent_bank.data or {}).get("questions") or []
+    seen = {_practice_key(text) for text in request.exclude}
     if permanent_questions and not safe_text(request.focus).strip():
+        unseen = [q for q in permanent_questions if _practice_key(q.get("question")) not in seen]
+        if not unseen:
+            unseen = permanent_questions  # the student has seen them all: start a fresh pass
+        picked = random.sample(unseen, min(request.num_questions, len(unseen)))
         return {
             "material": {
                 "id": material["id"],
@@ -2855,9 +2864,12 @@ def create_material_study_check(
             },
             "question_type": request.question_type,
             "focus": None,
-            "questions": random.sample(permanent_questions, min(request.num_questions, len(permanent_questions))),
+            "questions": picked,
             "provider": "Swift vetted material bank",
             "grounding": "Shuffled from the approved question bank for this selected material.",
+            "round": request.round,
+            "section": f"{min(len(seen) + len(picked), len(permanent_questions))} of {len(permanent_questions)} bank questions",
+            "has_more": True,
         }
 
     text = get_material_text(material)
@@ -2889,9 +2901,13 @@ def create_material_study_check(
                 status_code=422,
                 detail="That focus was not found in this material. Try a term used in the document.",
             )
-        selected_chunks = ranked[:2]
+        pool = [c for c in ranked if any(term in c.lower() for term in focus_terms)] or ranked[:2]
     else:
-        selected_chunks = chunks[:2]
+        pool = chunks
+    # Walk through the material two chunks at a time, wrapping around at the end.
+    windows = max(1, (len(pool) + 1) // 2)
+    window = request.round % windows
+    selected_chunks = pool[window * 2 : window * 2 + 2] or pool[:2]
 
     questions, provider = generate_study_check_questions(
         source_text="\n\n".join(selected_chunks)[:8000],
@@ -2910,10 +2926,17 @@ def create_material_study_check(
         },
         "question_type": request.question_type,
         "focus": focus or None,
-        "questions": questions,
+        "questions": [q for q in questions if _practice_key(q.get("question")) not in seen],
         "provider": provider,
         "grounding": "Generated only from the selected Swift material.",
+        "round": request.round,
+        "section": f"Part {window + 1} of {windows}",
+        "has_more": True,
     }
+
+
+def _practice_key(text) -> str:
+    return re.sub(r"\W+", " ", safe_text(text).lower()).strip()[:200]
 
 
 @app.post("/generate-theory-question")

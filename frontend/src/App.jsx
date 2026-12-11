@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { track } from "./lib/analytics";
 import WelcomePage from "./pages/WelcomePage";
 import "./interior-polish.css";
 
@@ -27,6 +28,14 @@ function RouteFallback() {
   );
 }
 
+function PageViews() {
+  const location = useLocation();
+  useEffect(() => {
+    track("page_view");
+  }, [location.pathname]);
+  return null;
+}
+
 export default function App() {
   useEffect(() => {
     if (window.location.hash && window.location.hash.length > 1) {
@@ -44,6 +53,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
+      <PageViews />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<WelcomePage />} />
