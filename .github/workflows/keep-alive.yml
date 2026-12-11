@@ -21,14 +21,14 @@ jobs:
       - name: Touch the database (once an hour)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [ "$(date -u +%M)" -lt 10 ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
-              echo "Add SUPABASE_URL and SUPABASE_ANON_KEY as repository secrets."; exit 0
+            if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+              echo "Add SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY as repository secrets."; exit 0
             fi
             curl -fsS --max-time 30 "$SUPABASE_URL/rest/v1/courses?select=id&limit=1" \
-              -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" > /dev/null \
+              -H "apikey: $SUPABASE_PUBLISHABLE_KEY" > /dev/null \
               && echo "database touched"
           else
             echo "skipping database this run"
