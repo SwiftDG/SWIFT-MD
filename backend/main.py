@@ -945,7 +945,7 @@ Material extract:
             "Groq fallback",
             lambda: groq_generate(
                 prompt,
-                max_tokens=3600 if question_type == "theory" else 2200,
+                max_tokens=6000 if question_type == "theory" else 4000,
                 temperature=0.2,
             ),
         ),
@@ -2849,7 +2849,8 @@ def create_material_study_check(
         .maybe_single()
         .execute()
     )
-    permanent_questions = (permanent_bank.data or {}).get("questions") or []
+    # PostgREST returns None (not an empty response) when there is no bank.
+    permanent_questions = (getattr(permanent_bank, "data", None) or {}).get("questions") or []
     seen = {_practice_key(text) for text in request.exclude}
     if permanent_questions and not safe_text(request.focus).strip():
         unseen = [q for q in permanent_questions if _practice_key(q.get("question")) not in seen]
