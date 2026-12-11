@@ -1400,7 +1400,7 @@ class MaterialStudyCheckRequest(BaseModel):
     focus: Optional[str] = Field(default=None, max_length=120)
     # Practice continues in rounds: each round reads the next part of the
     # material, and questions the student has already seen are excluded.
-    round: int = Field(default=0, ge=0, le=500)
+    round: int = Field(default=0, ge=0, le=100000)
     exclude: List[str] = Field(default_factory=list, max_length=500)
 
 
@@ -2905,6 +2905,11 @@ def create_material_study_check(
         pool = [c for c in ranked if any(term in c.lower() for term in focus_terms)] or ranked[:2]
     else:
         pool = chunks
+        # Long materials (textbooks) open with covers, contents and prefaces:
+        # skip the first few sections so questions come from the teaching.
+        if len(pool) > 12:
+            skip = min(6, len(pool) // 20 + 2)
+            pool = pool[skip:]
     # Walk through the material two chunks at a time, wrapping around at the end.
     windows = max(1, (len(pool) + 1) // 2)
     window = request.round % windows
